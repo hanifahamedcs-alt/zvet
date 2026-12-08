@@ -150,7 +150,7 @@
       <!-- Text / Transcript Input -->
       <form id="voiceParseForm" class="mt-4 flex flex-col sm:flex-row gap-2">
         <div class="relative flex-1">
-          <input id="voiceInput" type="text" placeholder="Type or speak: e.g. Vegetables and milk ₹350, or காய்கறி ₹200..." class="w-full bg-white/10 border border-white/20 rounded-xl pl-4 pr-10 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white/15" />
+          <input id="voiceInput" type="text" enterkeyhint="done" placeholder="Type or speak: e.g. Vegetables and milk ₹350, or காய்கறி ₹200..." class="w-full bg-white/10 border border-white/20 rounded-xl pl-4 pr-10 py-3 text-base sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white/15" />
           <button type="button" id="clearVoiceInput" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer">
             <i data-lucide="x" class="w-4 h-4"></i>
           </button>
@@ -211,15 +211,15 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 uppercase">Item / Description</label>
-            <input id="propNote" type="text" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-medium" />
+            <input id="propNote" type="text" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-base sm:text-sm font-medium" />
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 uppercase">Amount (₹)</label>
-            <input id="propAmount" type="number" min="1" step="1" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-bold text-slate-900" />
+            <input id="propAmount" type="number" inputmode="numeric" min="1" step="1" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-base sm:text-sm font-bold text-slate-900" />
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 uppercase">Category</label>
-            <select id="propCategory" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm bg-slate-50">
+            <select id="propCategory" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-base sm:text-sm bg-slate-50">
               <option value="Groceries & Vegetables">Groceries &amp; Vegetables</option>
               <option value="Milk & Dairy">Milk &amp; Dairy</option>
               <option value="Bills & Utilities">Bills &amp; Utilities</option>
@@ -232,7 +232,7 @@
           </div>
           <div>
             <label class="block text-[11px] font-semibold text-slate-500 uppercase">Date</label>
-            <input id="propDate" type="date" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm" />
+            <input id="propDate" type="date" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-base sm:text-sm" />
           </div>
         </div>
 
@@ -412,7 +412,11 @@
     let deferredInstallPrompt = null;
 
     function todayISO() {
-      return new Date().toISOString().split('T')[0];
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
     function currentMonthISO() {
@@ -919,19 +923,47 @@
       chev.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
     });
 
-    // Voice Recognition (English, Tamil, Hindi)
+    // Voice Recognition (Mobile iOS/Android compatible with keyboard dictation fallback)
+    let lastSpeechTranscript = '';
+    let proposalOpenedForSpeech = false;
+
+    function focusKeyboardDictation(message) {
+      const input = document.getElementById('voiceInput');
+      input.focus();
+      input.placeholder = 'Tap your phone keyboard mic (🎤) to speak...';
+      showToast(message);
+    }
+
+    function resetVoiceUI() {
+      isListening = false;
+      document.getElementById('listeningBanner').classList.add('hidden');
+      document.getElementById('micBtn').classList.remove('pulse-ring');
+      document.getElementById('micBtnLabel').textContent = 'Tap to Speak';
+    }
+
     function startVoiceCapture() {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
-        showToast('Live mic unavailable in this browser — type or tap Quick Add!');
+        focusKeyboardDictation('Use your phone keyboard mic (🎤) in the box below');
         return;
       }
+
       if (isListening && recognition) {
-        recognition.stop();
+        try { recognition.stop(); } catch (e) {}
         return;
       }
+
+      if (recognition) {
+        try { recognition.abort(); } catch (e) {}
+        recognition = null;
+      }
+
+      lastSpeechTranscript = '';
+      proposalOpenedForSpeech = false;
+
       recognition = new SpeechRec();
       recognition.lang = document.getElementById('voiceLangSelect').value;
+      recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
@@ -946,39 +978,61 @@
       };
 
       recognition.onresult = event => {
-        let transcript = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
+        let fullTranscript = '';
+        let hasFinal = false;
+        for (let i = 0; i < event.results.length; i++) {
+          fullTranscript += event.results[i][0].transcript;
+          if (event.results[i].isFinal) hasFinal = true;
         }
-        document.getElementById('interimTranscript').textContent = transcript;
-        document.getElementById('voiceInput').value = transcript;
+        fullTranscript = fullTranscript.trim();
+        if (!fullTranscript) return;
+
+        lastSpeechTranscript = fullTranscript;
+        document.getElementById('interimTranscript').textContent = fullTranscript;
+        document.getElementById('voiceInput').value = fullTranscript;
         document.getElementById('clearVoiceInput').classList.remove('hidden');
-        if (event.results[event.results.length - 1].isFinal) {
-          openProposal(parseVoiceExpense(transcript));
+
+        if (hasFinal && !proposalOpenedForSpeech) {
+          proposalOpenedForSpeech = true;
+          openProposal(parseVoiceExpense(fullTranscript));
         }
       };
 
-      recognition.onerror = () => {
-        stopVoiceCapture();
-        showToast('Mic unavailable — type or use Quick Add');
+      recognition.onerror = event => {
+        const err = event && event.error ? event.error : 'unknown';
+        resetVoiceUI();
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+          focusKeyboardDictation('Mic blocked — tap keyboard mic (🎤) below or allow mic in browser settings');
+        } else if (err === 'no-speech') {
+          showToast('No voice heard — tap Speak and talk right away');
+        } else if (err === 'network') {
+          focusKeyboardDictation('Voice needs internet — use keyboard mic (🎤) or type below');
+        } else {
+          focusKeyboardDictation('Tap keyboard mic (🎤) below to dictate');
+        }
       };
-      recognition.onend = () => stopVoiceCapture();
+
+      recognition.onend = () => {
+        resetVoiceUI();
+        if (lastSpeechTranscript && !proposalOpenedForSpeech) {
+          proposalOpenedForSpeech = true;
+          openProposal(parseVoiceExpense(lastSpeechTranscript));
+        }
+      };
 
       try {
         recognition.start();
       } catch (e) {
-        stopVoiceCapture();
-        showToast('Could not start mic — type or use Quick Add');
+        resetVoiceUI();
+        focusKeyboardDictation('Tap keyboard mic (🎤) below to dictate');
       }
     }
 
     function stopVoiceCapture() {
-      isListening = false;
-      document.getElementById('listeningBanner').classList.add('hidden');
-      document.getElementById('micBtn').classList.remove('pulse-ring');
-      document.getElementById('micBtnLabel').textContent = 'Tap to Speak';
-      if (recognition) {
+      if (recognition && isListening) {
         try { recognition.stop(); } catch (e) {}
+      } else {
+        resetVoiceUI();
       }
     }
 
@@ -1099,8 +1153,14 @@
         const ctx = iconCanvas.getContext('2d');
         if (ctx) {
           ctx.fillStyle = '#059669';
+          const r = 108, w = 512, h = 512;
           ctx.beginPath();
-          ctx.roundRect(0, 0, 512, 512, 108);
+          ctx.moveTo(r, 0);
+          ctx.arcTo(w, 0, w, h, r);
+          ctx.arcTo(w, h, 0, h, r);
+          ctx.arcTo(0, h, 0, 0, r);
+          ctx.arcTo(0, 0, w, 0, r);
+          ctx.closePath();
           ctx.fill();
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 220px Inter, sans-serif';
