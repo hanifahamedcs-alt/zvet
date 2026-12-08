@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Zero Tracker" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" sizes="180x180" href="" />
+  <link id="pwaManifest" rel="manifest" href="" />
+  <title>Zero Voice Expense Tracker — Home Maker Daily Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .pulse-ring {
+      animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+      70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .wave-bar {
+      animation: wave 0.9s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.2s; }
+    @keyframes wave {
+      0%, 100% { height: 8px; }
+      50% { height: 24px; }
+    }
+    @media print {
+      header, #entrySection, #toast, #installModal, #clearDataModal { display: none !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="calculator" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-slate-900 text-base sm:text-lg tracking-tight truncate">Zero Voice Expense Tracker</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">No Database</span>
+          </div>
+          <p class="text-xs text-slate-500 truncate">Daily Home Expense Calculator &amp; Monthly Report</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <select id="voiceLangSelect" aria-label="Voice Language" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="en-IN">English</option>
+          <option value="ta-IN">தமிழ் (Tamil)</option>
+          <option value="hi-IN">हिन्दी (Hindi)</option>
+        </select>
+        <button id="installAppBtn" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer" title="Add to Home Screen">
+          <i data-lucide="smartphone" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Install</span>
+        </button>
+        <button id="clearAllBtn" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition cursor-pointer" title="Reset calculator">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Clear</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto border-t border-slate-100">
+      <button data-tab="today" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-semibold border-b-2 border-emerald-600 text-emerald-700 whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="sun" class="w-4 h-4"></i>
+        <span>End-of-Day Calculator</span>
+      </button>
+      <button data-tab="monthly" class="tab-btn px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="calendar-range" class="w-4 h-4"></i>
+        <span>Monthly Report</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 space-y-6">
+    <!-- Voice / Bill / Quick-Add Entry Card -->
+    <section id="entrySection" class="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 rounded-2xl p-4 sm:p-6 text-white shadow-lg">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+            <i data-lucide="audio-waveform" class="w-3.5 h-3.5"></i>
+            Add Today's Home Expenses
+          </span>
+          <p class="text-xs sm:text-sm text-slate-300">
+            Speak in English, <strong>தமிழ் (Tamil)</strong>, or Hindi, scan a grocery bill, or tap a quick item below.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="micBtn" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-md cursor-pointer">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+            <span id="micBtnLabel">Tap to Speak</span>
+          </button>
+          <button id="scanBillBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm transition shadow-md cursor-pointer">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+            <span>Scan Bill</span>
+          </button>
+          <input id="billImageInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <button id="manualAddBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-sm transition border border-white/15 cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Manual</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Listening Indicator -->
+      <div id="listeningBanner" class="hidden mt-4 bg-emerald-500/15 border border-emerald-400/30 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-1 h-7">
+            <span class="wave-bar w-1 bg-emerald-400 rounded-full"></span>
+            <span class="wave-bar w-1 bg-emerald-400 rounded-full"></span>
+            <span class="wave-bar w-1 bg-emerald-400 rounded-full"></span>
+            <span class="wave-bar w-1 bg-emerald-400 rounded-full"></span>
+            <span class="wave-bar w-1 bg-emerald-400 rounded-full"></span>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-emerald-200" id="listeningStatus">Listening... Speak clearly</p>
+            <p class="text-xs text-slate-300" id="interimTranscript">Waiting for voice input...</p>
+          </div>
+        </div>
+        <button id="stopMicBtn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 border border-rose-400/30 cursor-pointer">Stop</button>
+      </div>
+
+      <!-- Text / Transcript Input -->
+      <form id="voiceParseForm" class="mt-4 flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <input id="voiceInput" type="text" placeholder="Type or speak: e.g. Vegetables and milk ₹350, or காய்கறி ₹200..." class="w-full bg-white/10 border border-white/20 rounded-xl pl-4 pr-10 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white/15" />
+          <button type="button" id="clearVoiceInput" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <button type="submit" class="px-5 py-3 rounded-xl bg-white text-slate-900 hover:bg-emerald-50 font-semibold text-sm transition shrink-0 flex items-center justify-center gap-1.5 cursor-pointer">
+          <i data-lucide="wand-2" class="w-4 h-4 text-emerald-600"></i>
+          <span>Add Expense</span>
+        </button>
+      </form>
+
+      <!-- One-Tap Daily Quick Buttons -->
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <span class="text-[11px] font-medium text-slate-400">Quick add:</span>
+        <button type="button" class="quick-add-btn text-xs px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 transition cursor-pointer" data-item="Milk & Curd" data-amt="60" data-cat="Milk & Dairy">+ Milk ₹60</button>
+        <button type="button" class="quick-add-btn text-xs px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 transition cursor-pointer" data-item="Fresh Vegetables" data-amt="200" data-cat="Groceries & Vegetables">+ Vegetables ₹200</button>
+        <button type="button" class="quick-add-btn text-xs px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 transition cursor-pointer" data-item="Groceries" data-amt="500" data-cat="Groceries & Vegetables">+ Groceries ₹500</button>
+        <button type="button" class="quick-add-btn text-xs px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 transition cursor-pointer" data-item="Auto / Travel" data-amt="100" data-cat="Travel & Auto">+ Auto ₹100</button>
+        <button type="button" id="toggleExamplesBtn" class="ml-auto inline-flex items-center gap-1 text-xs font-medium text-emerald-300 hover:text-emerald-200 cursor-pointer">
+          <span>Examples</span>
+          <i data-lucide="chevron-down" id="examplesChevron" class="w-3.5 h-3.5 transition-transform"></i>
+        </button>
+      </div>
+
+      <!-- Collapsible Examples -->
+      <div id="examplesDrawer" class="hidden mt-3 pt-3 border-t border-white/10 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-medium text-slate-400">Voice:</span>
+          <button type="button" class="sample-chip text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 cursor-pointer" data-sample="Bought vegetables and fruits for ₹380">"Bought vegetables and fruits for ₹380"</button>
+          <button type="button" class="sample-chip text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 cursor-pointer" data-sample="காய்கறி மற்றும் பால் ₹260 வாங்கினேன்">"காய்கறி மற்றும் பால் ₹260 வாங்கினேன்"</button>
+          <button type="button" class="sample-chip text-xs px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 border border-white/10 cursor-pointer" data-sample="Paid ₹1,200 for gas cylinder">"Paid ₹1,200 for gas cylinder"</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-medium text-amber-300">Bill scan:</span>
+          <button type="button" class="sample-bill-btn text-xs px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/30 cursor-pointer" data-bill="supermarket">Sample: Supermarket Receipt</button>
+          <button type="button" class="sample-bill-btn text-xs px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-200 border border-amber-400/30 cursor-pointer" data-bill="pharmacy">Sample: Medical &amp; Home Bill</button>
+        </div>
+      </div>
+
+      <!-- Image Analysis Progress -->
+      <div id="imageAnalysisBanner" class="hidden mt-4 bg-white/10 border border-amber-400/30 rounded-xl p-3 flex items-center gap-3">
+        <img id="billPreviewThumb" alt="Uploaded bill preview" class="w-14 h-14 object-cover rounded-lg border border-white/20 bg-slate-800 shrink-0" />
+        <div class="flex-1 min-w-0">
+          <p id="imageAnalysisStatus" class="text-sm font-semibold text-amber-200">Analyzing bill image...</p>
+          <p id="imageAnalysisSub" class="text-xs text-slate-300 truncate">Extracting items and amounts</p>
+        </div>
+      </div>
+
+      <!-- AI Parsed Proposal Card -->
+      <div id="parsedProposalCard" class="hidden mt-4 bg-white text-slate-900 rounded-xl p-4 border-2 border-emerald-400 shadow-md">
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+            Review &amp; Add Expense
+          </span>
+          <button type="button" id="discardProposalBtn" class="text-xs text-slate-500 hover:text-rose-600 font-medium cursor-pointer">Cancel</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase">Item / Description</label>
+            <input id="propNote" type="text" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-medium" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase">Amount (₹)</label>
+            <input id="propAmount" type="number" min="1" step="1" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-bold text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase">Category</label>
+            <select id="propCategory" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm bg-slate-50">
+              <option value="Groceries & Vegetables">Groceries &amp; Vegetables</option>
+              <option value="Milk & Dairy">Milk &amp; Dairy</option>
+              <option value="Bills & Utilities">Bills &amp; Utilities</option>
+              <option value="Household & Cleaning">Household &amp; Cleaning</option>
+              <option value="Kids & School">Kids &amp; School</option>
+              <option value="Health & Medical">Health &amp; Medical</option>
+              <option value="Travel & Auto">Travel &amp; Auto</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase">Date</label>
+            <input id="propDate" type="date" class="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm" />
+          </div>
+        </div>
+
+        <!-- Scanned Bill Line Items Selection -->
+        <div id="expenseItemsPanel" class="hidden mt-4 pt-3 border-t border-slate-100 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+              <i data-lucide="list-checks" class="w-4 h-4 text-amber-600"></i>
+              <span>Select Which Bill Items to Add</span>
+            </p>
+            <span id="selectedExpenseSummary" class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200"></span>
+          </div>
+          <div id="expenseItemsList" class="space-y-2"></div>
+        </div>
+
+        <div class="mt-4 flex justify-end">
+          <button type="button" id="confirmProposalBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition shadow-sm cursor-pointer">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span id="confirmProposalLabel">Add to Today's Total</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: END-OF-DAY CALCULATOR -->
+    <section id="view-today" class="space-y-6">
+      <!-- KPI Summary -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <span class="text-xs font-medium text-slate-500">End-of-Day Total</span>
+          <p class="mt-1.5 text-2xl font-extrabold text-emerald-600" id="kpiTodayTotal">₹0</p>
+          <p class="mt-1 text-xs text-slate-500" id="kpiTodayCount">0 items today</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <span class="text-xs font-medium text-slate-500">This Month Total</span>
+          <p class="mt-1.5 text-2xl font-extrabold text-slate-900" id="kpiMonthTotal">₹0</p>
+          <p class="mt-1 text-xs text-slate-500" id="kpiMonthAvg">Avg ₹0 / active day</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <span class="text-xs font-medium text-slate-500">Top Category</span>
+          <p class="mt-1.5 text-base sm:text-lg font-bold text-slate-900 truncate" id="kpiTopCategory">—</p>
+          <p class="mt-1 text-xs text-slate-500" id="kpiTopCategoryAmt">No expenses yet</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <label for="monthlyBudgetInput" class="block text-xs font-medium text-slate-500">Monthly Budget (₹)</label>
+          <input id="monthlyBudgetInput" type="number" min="0" step="500" placeholder="e.g. 25000" class="mt-1 w-full text-lg font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <p class="mt-1 text-xs font-medium" id="kpiBudgetLeft">Optional session limit</p>
+        </div>
+      </div>
+
+      <!-- Chart + Expense List -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm lg:col-span-1 flex flex-col">
+          <h2 class="font-bold text-slate-900 text-sm sm:text-base mb-1">Spending by Category</h2>
+          <p class="text-xs text-slate-500 mb-3">Current session breakdown</p>
+          <div class="relative h-60 w-full">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm lg:col-span-2 flex flex-col">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <h2 class="font-bold text-slate-900 text-sm sm:text-base">Expense List</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="expenseSearch" type="text" placeholder="Search item..." class="px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <select id="categoryFilter" class="text-xs rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-medium text-slate-700">
+                <option value="all">All Categories</option>
+                <option value="Groceries & Vegetables">Groceries &amp; Vegetables</option>
+                <option value="Milk & Dairy">Milk &amp; Dairy</option>
+                <option value="Bills & Utilities">Bills &amp; Utilities</option>
+                <option value="Household & Cleaning">Household &amp; Cleaning</option>
+                <option value="Kids & School">Kids &amp; School</option>
+                <option value="Health & Medical">Health &amp; Medical</option>
+                <option value="Travel & Auto">Travel &amp; Auto</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="expenseList" class="divide-y divide-slate-100 max-h-[360px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MONTHLY EXPENSE REPORT -->
+    <section id="view-monthly" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Monthly Expense Report</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Review category totals, day-by-day spending, and download or print your report.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="reportMonthInput" type="month" class="text-xs sm:text-sm rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700" />
+            <button id="downloadCsvBtn" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Download CSV</span>
+            </button>
+            <button id="copyReportBtn" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Copy Summary</span>
+            </button>
+            <button id="printReportBtn" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+              <span>Print</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="monthlyReportContent" class="space-y-5"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Shortcut Install Modal -->
+  <div id="installModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-5 h-5 text-emerald-600"></i>
+          <span>Add App Shortcut to Phone</span>
+        </h3>
+        <button id="closeInstallModal" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-slate-700">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+          <p class="font-bold text-slate-900">iPhone / iPad (Safari)</p>
+          <p>1. Open this site in <strong>Safari</strong>.</p>
+          <p>2. Tap <strong>Share</strong> (square with up arrow), then tap <strong>Add to Home Screen</strong>.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
+          <p class="font-bold text-emerald-950">Android (Chrome)</p>
+          <p>1. Open this site in <strong>Chrome</strong>.</p>
+          <p>2. Tap the <strong>3-dot menu (⋮)</strong> and choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="nativeInstallBtn" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer">Install Now</button>
+        <button id="doneInstallBtn" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear Confirmation Modal -->
+  <div id="clearDataModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">Clear Current Session?</h3>
+          <p class="text-xs text-slate-500">All expenses in this session will be reset to ₹0.</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="cancelClearBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium cursor-pointer">Cancel</button>
+        <button id="confirmClearBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer">Yes, Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg">Saved</span>
+  </div>
+
+  <script>
+    // Pure in-memory session state (no database or browser storage)
+    let expenses = [];
+    let monthlyBudget = 0;
+    let chartInstance = null;
+    let recognition = null;
+    let isListening = false;
+    let pendingLineItems = [];
+    let deferredInstallPrompt = null;
+
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function currentMonthISO() {
+      return todayISO().slice(0, 7);
+    }
+
+    function formatINR(num) {
+      return '₹' + Math.round(num || 0).toLocaleString('en-IN');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('Copy failed — select text manually');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function detectHomeCategory(text) {
+      const lower = text.toLowerCase();
+      if (/milk|curd|paneer|butter|dairy|பால்|தயிர்|दूध|दही/i.test(lower)) return 'Milk & Dairy';
+      if (/vegetable|fruit|tomato|onion|rice|dal|grocery|groceries|oil|sugar|atta|kirana|supermarket|காய்கறி|அரிசி|மளிகை|சர்க்கரை|सब्जी|राशन/i.test(lower)) return 'Groceries & Vegetables';
+      if (/eb|electricity|power|gas|cylinder|water|wifi|internet|recharge|rent|bill|மின்சார|கட்டணம்|வாடகை|கேஸ்|बिजली|गैस/i.test(lower)) return 'Bills & Utilities';
+      if (/soap|detergent|clean|broom|vessel|household|kitchen|சோப்பு|வீட்டு/i.test(lower)) return 'Household & Cleaning';
+      if (/school|fee|book|pen|uniform|kids|tuition|பள்ளி|புத்தகம்/i.test(lower)) return 'Kids & School';
+      if (/medicine|doctor|tablet|medical|pharmacy|hospital|மருந்து|மருத்துவமனை|दवा/i.test(lower)) return 'Health & Medical';
+      if (/auto|bus|cab|petrol|travel|metro|ஆட்டோ|பஸ்|பெட்ரோல்/i.test(lower)) return 'Travel & Auto';
+      return 'Other';
+    }
+
+    function parseVoiceExpense(text) {
+      const clean = text.trim();
+      const allNums = [...clean.matchAll(/(?:₹|rs\.?\s*)?(\d[\d,]*)/gi)].map(m => ({
+        val: parseInt(m[1].replace(/,/g, ''), 10),
+        hasCurrency: /₹|rs/i.test(m[0])
+      }));
+      const currencyNum = allNums.find(n => n.hasCurrency && n.val > 0);
+      const amount = currencyNum ? currencyNum.val : (allNums.length > 0 ? Math.max(...allNums.map(n => n.val)) : 100);
+      const note = clean.replace(/(?:₹|rs\.?\s*)?\d[\d,]*/gi, '').replace(/\b(bought|paid|spent|for|rupees|waanginen|seluthinen|வாங்கினேன்|செலுத்தினேன்)\b/gi, '').replace(/\s+/g, ' ').trim() || clean;
+      return {
+        note: note.charAt(0).toUpperCase() + note.slice(1),
+        amount: amount || 100,
+        category: detectHomeCategory(clean),
+        date: todayISO(),
+        lineItems: []
+      };
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderExpenseList();
+      renderCategoryChart();
+      renderMonthlyReport();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderKPIs() {
+      const today = todayISO();
+      const month = currentMonthISO();
+      const todayItems = expenses.filter(e => e.date === today);
+      const monthItems = expenses.filter(e => e.date.startsWith(month));
+
+      const todayTotal = todayItems.reduce((s, e) => s + e.amount, 0);
+      const monthTotal = monthItems.reduce((s, e) => s + e.amount, 0);
+      const activeDays = new Set(monthItems.map(e => e.date)).size;
+
+      document.getElementById('kpiTodayTotal').textContent = formatINR(todayTotal);
+      document.getElementById('kpiTodayCount').textContent = `${todayItems.length} ${todayItems.length === 1 ? 'item' : 'items'} today`;
+      document.getElementById('kpiMonthTotal').textContent = formatINR(monthTotal);
+      document.getElementById('kpiMonthAvg').textContent = `Avg ${formatINR(activeDays ? monthTotal / activeDays : 0)} / active day`;
+
+      const catMap = {};
+      expenses.forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + e.amount; });
+      const top = Object.entries(catMap).sort((a, b) => b[1] - a[1])[0];
+      document.getElementById('kpiTopCategory').textContent = top ? top[0] : '—';
+      document.getElementById('kpiTopCategoryAmt').textContent = top ? `${formatINR(top[1])} spent` : 'No expenses yet';
+
+      const budgetEl = document.getElementById('kpiBudgetLeft');
+      if (monthlyBudget > 0) {
+        const left = monthlyBudget - monthTotal;
+        budgetEl.textContent = left >= 0 ? `${formatINR(left)} remaining` : `${formatINR(Math.abs(left))} over budget`;
+        budgetEl.className = `mt-1 text-xs font-semibold ${left >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      } else {
+        budgetEl.textContent = 'Optional session limit';
+        budgetEl.className = 'mt-1 text-xs font-medium text-slate-500';
+      }
+    }
+
+    function renderExpenseList() {
+      const container = document.getElementById('expenseList');
+      const q = document.getElementById('expenseSearch').value.trim().toLowerCase();
+      const cat = document.getElementById('categoryFilter').value;
+
+      if (expenses.length === 0) {
+        container.innerHTML = `
+          <div class="py-10 px-4 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+              <i data-lucide="calculator" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <p class="font-semibold text-slate-900 text-sm">Ready to calculate today's expenses</p>
+              <p class="text-xs text-slate-500 mt-1">Speak, scan a bill, or tap a quick button above. Nothing is saved to any database.</p>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const filtered = expenses
+        .filter(e => cat === 'all' || e.category === cat)
+        .filter(e => !q || e.note.toLowerCase().includes(q) || e.category.toLowerCase().includes(q));
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="py-10 text-center text-sm text-slate-400">No matching expenses found.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(tx => `
+        <div class="py-3 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(tx.note)}</p>
+            <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(tx.category)} • ${tx.date}</p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0">
+            <span class="font-bold text-sm text-slate-900">${formatINR(tx.amount)}</span>
+            <button onclick="deleteExpense('${tx.id}')" title="Remove" class="text-slate-400 hover:text-rose-600 transition cursor-pointer">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderCategoryChart() {
+      const ctx = document.getElementById('categoryChart').getContext('2d');
+      const catMap = {};
+      expenses.forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + e.amount; });
+      const labels = Object.keys(catMap);
+      const data = Object.values(catMap);
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels.length ? labels : ['No Expenses'],
+          datasets: [{
+            data: data.length ? data : [1],
+            backgroundColor: data.length ? ['#10b981', '#0ea5e9', '#f59e0b', '#f43f5e', '#8b5cf6', '#14b8a6', '#ec4899', '#64748b'] : ['#e2e8f0'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+        }
+      });
+    }
+
+    function renderMonthlyReport() {
+      const month = document.getElementById('reportMonthInput').value || currentMonthISO();
+      const monthItems = expenses.filter(e => e.date.startsWith(month));
+      const total = monthItems.reduce((s, e) => s + e.amount, 0);
+      const container = document.getElementById('monthlyReportContent');
+
+      if (monthItems.length === 0) {
+        container.innerHTML = `<div class="py-10 text-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-xl">No expenses recorded for ${month} in this session yet.</div>`;
+        return;
+      }
+
+      const byCat = {};
+      monthItems.forEach(e => {
+        if (!byCat[e.category]) byCat[e.category] = { count: 0, total: 0 };
+        byCat[e.category].count += 1;
+        byCat[e.category].total += e.amount;
+      });
+      const catRows = Object.entries(byCat).sort((a, b) => b[1].total - a[1].total);
+
+      const byDay = {};
+      monthItems.forEach(e => { byDay[e.date] = (byDay[e.date] || 0) + e.amount; });
+      const dayRows = Object.entries(byDay).sort((a, b) => b[0].localeCompare(a[0]));
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-100">
+            <p class="text-xs font-semibold text-emerald-800">Month Total (${month})</p>
+            <p class="text-2xl font-extrabold text-emerald-950 mt-0.5">${formatINR(total)}</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-xs font-semibold text-slate-600">Total Entries</p>
+            <p class="text-2xl font-extrabold text-slate-900 mt-0.5">${monthItems.length}</p>
+          </div>
+          <div class="p-4 rounded-xl bg-sky-50 border border-sky-100">
+            <p class="text-xs font-semibold text-sky-800">Active Days</p>
+            <p class="text-2xl font-extrabold text-sky-950 mt-0.5">${dayRows.length}</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 font-semibold text-xs uppercase text-slate-600">By Category</div>
+            <div class="divide-y divide-slate-100">
+              ${catRows.map(([c, info]) => `
+                <div class="px-4 py-2.5 flex items-center justify-between text-sm">
+                  <div>
+                    <span class="font-medium text-slate-900">${escapeHtml(c)}</span>
+                    <span class="text-xs text-slate-400 ml-1">(${info.count})</span>
+                  </div>
+                  <span class="font-bold text-slate-900">${formatINR(info.total)} <span class="text-xs font-normal text-slate-400">(${Math.round((info.total / (total || 1)) * 100)}%)</span></span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 font-semibold text-xs uppercase text-slate-600">Day-by-Day Totals</div>
+            <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+              ${dayRows.map(([d, amt]) => `
+                <div class="px-4 py-2.5 flex items-center justify-between text-sm">
+                  <span class="font-medium text-slate-700">${d}</span>
+                  <span class="font-bold text-slate-900">${formatINR(amt)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.deleteExpense = function(id) {
+      expenses = expenses.filter(e => e.id !== id);
+      renderAll();
+      showToast('Expense removed');
+    };
+
+    function renderExpenseLineItems() {
+      const panel = document.getElementById('expenseItemsPanel');
+      const list = document.getElementById('expenseItemsList');
+      if (!pendingLineItems || pendingLineItems.length === 0) {
+        panel.classList.add('hidden');
+        document.getElementById('confirmProposalLabel').textContent = "Add to Today's Total";
+        return;
+      }
+      panel.classList.remove('hidden');
+      list.innerHTML = pendingLineItems.map((item, idx) => `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border ${item.include ? 'bg-emerald-50/50 border-emerald-200' : 'bg-slate-50 border-slate-200 opacity-70'}">
+          <label class="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
+            <input type="checkbox" class="line-item-check w-4 h-4 accent-emerald-600 rounded" data-idx="${idx}" ${item.include ? 'checked' : ''} />
+            <span class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(item.name)}</span>
+          </label>
+          <div class="flex items-center gap-2 shrink-0">
+            <select class="line-item-cat text-xs rounded-lg border border-slate-200 px-2 py-1 bg-white" data-idx="${idx}">
+              <option value="Groceries & Vegetables" ${item.category === 'Groceries & Vegetables' ? 'selected' : ''}>Groceries</option>
+              <option value="Milk & Dairy" ${item.category === 'Milk & Dairy' ? 'selected' : ''}>Milk &amp; Dairy</option>
+              <option value="Bills & Utilities" ${item.category === 'Bills & Utilities' ? 'selected' : ''}>Bills</option>
+              <option value="Household & Cleaning" ${item.category === 'Household & Cleaning' ? 'selected' : ''}>Household</option>
+              <option value="Health & Medical" ${item.category === 'Health & Medical' ? 'selected' : ''}>Medical</option>
+              <option value="Other" ${item.category === 'Other' ? 'selected' : ''}>Other</option>
+            </select>
+            <span class="text-sm font-bold text-slate-900 w-20 text-right">${formatINR(item.amount)}</span>
+          </div>
+        </div>
+      `).join('');
+
+      list.querySelectorAll('.line-item-check').forEach(cb => {
+        cb.addEventListener('change', e => {
+          pendingLineItems[parseInt(e.target.dataset.idx, 10)].include = e.target.checked;
+          updateSelectedExpenseTotals();
+          renderExpenseLineItems();
+        });
+      });
+
+      list.querySelectorAll('.line-item-cat').forEach(sel => {
+        sel.addEventListener('change', e => {
+          pendingLineItems[parseInt(e.target.dataset.idx, 10)].category = e.target.value;
+        });
+      });
+
+      updateSelectedExpenseTotals();
+    }
+
+    function updateSelectedExpenseTotals() {
+      const included = pendingLineItems.filter(i => i.include);
+      const total = included.reduce((s, i) => s + i.amount, 0);
+      document.getElementById('propAmount').value = total;
+      document.getElementById('selectedExpenseSummary').textContent = `${included.length} of ${pendingLineItems.length} selected (${formatINR(total)})`;
+      document.getElementById('confirmProposalLabel').textContent = included.length > 0 ? `Add ${included.length} Item${included.length > 1 ? 's' : ''} (${formatINR(total)})` : 'Select at least 1 item';
+    }
+
+    function openProposal(parsed) {
+      pendingLineItems = parsed.lineItems ? JSON.parse(JSON.stringify(parsed.lineItems)) : [];
+      document.getElementById('propNote').value = parsed.note || '';
+      document.getElementById('propAmount').value = parsed.amount || 100;
+      document.getElementById('propCategory').value = parsed.category || 'Groceries & Vegetables';
+      document.getElementById('propDate').value = parsed.date || todayISO();
+      renderExpenseLineItems();
+      document.getElementById('parsedProposalCard').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const isMatch = b.dataset.tab === target;
+          b.classList.toggle('border-emerald-600', isMatch);
+          b.classList.toggle('text-emerald-700', isMatch);
+          b.classList.toggle('font-semibold', isMatch);
+          b.classList.toggle('border-transparent', !isMatch);
+          b.classList.toggle('text-slate-600', !isMatch);
+        });
+        ['today', 'monthly'].forEach(v => {
+          document.getElementById(`view-${v}`).classList.toggle('hidden', v !== target);
+        });
+        if (target === 'today') renderCategoryChart();
+        if (target === 'monthly') renderMonthlyReport();
+      });
+    });
+
+    document.getElementById('voiceParseForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const val = document.getElementById('voiceInput').value.trim();
+      if (!val) {
+        showToast('Speak or type an expense first');
+        return;
+      }
+      openProposal(parseVoiceExpense(val));
+    });
+
+    document.getElementById('voiceInput').addEventListener('input', e => {
+      document.getElementById('clearVoiceInput').classList.toggle('hidden', !e.target.value);
+    });
+
+    document.getElementById('clearVoiceInput').addEventListener('click', () => {
+      document.getElementById('voiceInput').value = '';
+      document.getElementById('clearVoiceInput').classList.add('hidden');
+    });
+
+    document.querySelectorAll('.quick-add-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        expenses.unshift({
+          id: 'exp_' + Date.now(),
+          note: btn.dataset.item,
+          amount: parseInt(btn.dataset.amt, 10),
+          category: btn.dataset.cat,
+          date: todayISO()
+        });
+        renderAll();
+        showToast(`Added ${btn.dataset.item} (${formatINR(btn.dataset.amt)})`);
+      });
+    });
+
+    document.querySelectorAll('.sample-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const text = chip.dataset.sample;
+        document.getElementById('voiceInput').value = text;
+        document.getElementById('clearVoiceInput').classList.remove('hidden');
+        openProposal(parseVoiceExpense(text));
+      });
+    });
+
+    document.getElementById('manualAddBtn').addEventListener('click', () => {
+      openProposal({ note: '', amount: 100, category: 'Groceries & Vegetables', date: todayISO(), lineItems: [] });
+    });
+
+    document.getElementById('discardProposalBtn').addEventListener('click', () => {
+      document.getElementById('parsedProposalCard').classList.add('hidden');
+    });
+
+    document.getElementById('confirmProposalBtn').addEventListener('click', () => {
+      const date = document.getElementById('propDate').value || todayISO();
+
+      if (pendingLineItems.length > 0) {
+        const selected = pendingLineItems.filter(i => i.include);
+        if (selected.length === 0) {
+          showToast('Select at least 1 item to add');
+          return;
+        }
+        selected.forEach((item, idx) => {
+          expenses.unshift({
+            id: 'exp_' + (Date.now() + idx),
+            note: item.name,
+            amount: item.amount,
+            category: item.category,
+            date
+          });
+        });
+        pendingLineItems = [];
+        document.getElementById('parsedProposalCard').classList.add('hidden');
+        document.getElementById('imageAnalysisBanner').classList.add('hidden');
+        renderAll();
+        showToast(`Added ${selected.length} item${selected.length > 1 ? 's' : ''} from bill`);
+        return;
+      }
+
+      const note = document.getElementById('propNote').value.trim() || 'Daily Expense';
+      const amount = parseFloat(document.getElementById('propAmount').value);
+      const category = document.getElementById('propCategory').value;
+      if (!amount || amount <= 0) {
+        showToast('Enter a valid amount');
+        return;
+      }
+
+      expenses.unshift({ id: 'exp_' + Date.now(), note, amount, category, date });
+      document.getElementById('parsedProposalCard').classList.add('hidden');
+      document.getElementById('imageAnalysisBanner').classList.add('hidden');
+      document.getElementById('voiceInput').value = '';
+      document.getElementById('clearVoiceInput').classList.add('hidden');
+      renderAll();
+      showToast(`Added ${formatINR(amount)} (${note})`);
+    });
+
+    document.getElementById('expenseSearch').addEventListener('input', renderExpenseList);
+    document.getElementById('categoryFilter').addEventListener('change', renderExpenseList);
+    document.getElementById('reportMonthInput').addEventListener('change', renderMonthlyReport);
+    document.getElementById('monthlyBudgetInput').addEventListener('input', e => {
+      monthlyBudget = parseFloat(e.target.value) || 0;
+      renderKPIs();
+    });
+
+    document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+      const month = document.getElementById('reportMonthInput').value || currentMonthISO();
+      const monthItems = expenses.filter(e => e.date.startsWith(month));
+      if (monthItems.length === 0) {
+        showToast('No expenses in this month to export');
+        return;
+      }
+      const headers = ['Date', 'Item', 'Category', 'Amount (INR)'];
+      const rows = monthItems.map(e => [e.date, `"${e.note.replace(/"/g, '""')}"`, `"${e.category}"`, e.amount].join(','));
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `home_expenses_${month}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${month} report`);
+    });
+
+    document.getElementById('copyReportBtn').addEventListener('click', () => {
+      const month = document.getElementById('reportMonthInput').value || currentMonthISO();
+      const monthItems = expenses.filter(e => e.date.startsWith(month));
+      if (monthItems.length === 0) {
+        showToast('No expenses to copy');
+        return;
+      }
+      const total = monthItems.reduce((s, e) => s + e.amount, 0);
+      const byCat = {};
+      monthItems.forEach(e => { byCat[e.category] = (byCat[e.category] || 0) + e.amount; });
+      const lines = [`Home Expense Report (${month})`, `Total: ${formatINR(total)} (${monthItems.length} items)`, '', ...Object.entries(byCat).map(([c, v]) => `- ${c}: ${formatINR(v)}`)];
+      copyText(lines.join('\n'), 'Monthly summary copied');
+    });
+
+    document.getElementById('printReportBtn').addEventListener('click', () => window.print());
+
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      document.getElementById('clearDataModal').classList.remove('hidden');
+    });
+    document.getElementById('cancelClearBtn').addEventListener('click', () => {
+      document.getElementById('clearDataModal').classList.add('hidden');
+    });
+    document.getElementById('confirmClearBtn').addEventListener('click', () => {
+      expenses = [];
+      monthlyBudget = 0;
+      document.getElementById('monthlyBudgetInput').value = '';
+      document.getElementById('clearDataModal').classList.add('hidden');
+      renderAll();
+      showToast('Session cleared');
+    });
+
+    document.getElementById('toggleExamplesBtn').addEventListener('click', () => {
+      const drawer = document.getElementById('examplesDrawer');
+      const chev = document.getElementById('examplesChevron');
+      const isHidden = drawer.classList.toggle('hidden');
+      chev.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+    });
+
+    // Voice Recognition (English, Tamil, Hindi)
+    function startVoiceCapture() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Live mic unavailable in this browser — type or tap Quick Add!');
+        return;
+      }
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      recognition = new SpeechRec();
+      recognition.lang = document.getElementById('voiceLangSelect').value;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+
+      recognition.onstart = () => {
+        isListening = true;
+        const lang = document.getElementById('voiceLangSelect').value;
+        document.getElementById('listeningBanner').classList.remove('hidden');
+        document.getElementById('micBtn').classList.add('pulse-ring');
+        document.getElementById('micBtnLabel').textContent = lang === 'ta-IN' ? 'கேட்கிறது...' : 'Listening...';
+        document.getElementById('listeningStatus').textContent = lang === 'ta-IN' ? 'தமிழில் பேசுங்கள் (Listening in Tamil)...' : 'Listening... Speak clearly';
+        document.getElementById('interimTranscript').textContent = lang === 'ta-IN' ? 'செலவை சொல்லுங்கள்...' : 'Say your expense...';
+      };
+
+      recognition.onresult = event => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
+        document.getElementById('interimTranscript').textContent = transcript;
+        document.getElementById('voiceInput').value = transcript;
+        document.getElementById('clearVoiceInput').classList.remove('hidden');
+        if (event.results[event.results.length - 1].isFinal) {
+          openProposal(parseVoiceExpense(transcript));
+        }
+      };
+
+      recognition.onerror = () => {
+        stopVoiceCapture();
+        showToast('Mic unavailable — type or use Quick Add');
+      };
+      recognition.onend = () => stopVoiceCapture();
+
+      try {
+        recognition.start();
+      } catch (e) {
+        stopVoiceCapture();
+        showToast('Could not start mic — type or use Quick Add');
+      }
+    }
+
+    function stopVoiceCapture() {
+      isListening = false;
+      document.getElementById('listeningBanner').classList.add('hidden');
+      document.getElementById('micBtn').classList.remove('pulse-ring');
+      document.getElementById('micBtnLabel').textContent = 'Tap to Speak';
+      if (recognition) {
+        try { recognition.stop(); } catch (e) {}
+      }
+    }
+
+    document.getElementById('micBtn').addEventListener('click', startVoiceCapture);
+    document.getElementById('stopMicBtn').addEventListener('click', stopVoiceCapture);
+
+    // Bill Image Scanner
+    function parseBillOcrText(rawText, fileName) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const itemLines = [];
+      lines.forEach(line => {
+        const m = line.match(/^(.+?)\s+(?:₹|rs\.?\s*)?(\d[\d,]{1,5})(?:\.\d{2})?$/i);
+        if (m && !/total|subtotal|gst|tax|round|balance/i.test(m[1])) {
+          const name = m[1].trim();
+          const amt = parseInt(m[2].replace(/,/g, ''), 10);
+          if (amt > 0 && amt < 200000 && name.length > 2) {
+            itemLines.push({ name, amount: amt, category: detectHomeCategory(name), include: true });
+          }
+        }
+      });
+
+      if (itemLines.length === 0) {
+        const parsed = parseVoiceExpense(rawText || fileName || 'Home Bill 450');
+        itemLines.push({ name: parsed.note || 'Scanned Home Bill', amount: parsed.amount || 450, category: parsed.category, include: true });
+      }
+
+      const total = itemLines.reduce((s, i) => s + i.amount, 0);
+      openProposal({ note: 'Scanned Bill', amount: total, category: itemLines[0].category, date: todayISO(), lineItems: itemLines });
+    }
+
+    async function analyzeUploadedBillImage(file) {
+      const banner = document.getElementById('imageAnalysisBanner');
+      const thumb = document.getElementById('billPreviewThumb');
+      const status = document.getElementById('imageAnalysisStatus');
+      const sub = document.getElementById('imageAnalysisSub');
+
+      banner.classList.remove('hidden');
+      status.textContent = 'Analyzing bill image...';
+      sub.textContent = 'Extracting items and amounts';
+
+      const reader = new FileReader();
+      reader.onload = async e => {
+        thumb.src = e.target.result;
+        try {
+          if (window.Tesseract && Tesseract.recognize) {
+            const result = await Tesseract.recognize(e.target.result, 'eng');
+            const text = (result && result.data && result.data.text) ? result.data.text.trim() : '';
+            status.textContent = 'Bill scanned — choose which items to add below';
+            sub.textContent = text ? `Detected ${text.split(/\n/).filter(Boolean).length} lines` : 'Verify extracted amount below';
+            parseBillOcrText(text, file.name);
+          } else {
+            throw new Error('OCR unavailable');
+          }
+        } catch (err) {
+          status.textContent = 'Image attached — verify items below';
+          sub.textContent = 'Quick fallback used';
+          parseBillOcrText('', file.name);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function runSampleBill(kind) {
+      const banner = document.getElementById('imageAnalysisBanner');
+      const thumb = document.getElementById('billPreviewThumb');
+      const status = document.getElementById('imageAnalysisStatus');
+      const sub = document.getElementById('imageAnalysisSub');
+
+      const svg = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="#fff"/><text x="12" y="28" font-family="monospace" font-size="11" fill="#0f172a">HOME BILL</text><line x1="12" y1="36" x2="108" y2="36" stroke="#cbd5e1"/><text x="12" y="54" font-family="monospace" font-size="9" fill="#334155">Item 1 ... 320</text><text x="12" y="70" font-family="monospace" font-size="9" fill="#334155">Item 2 ... 180</text></svg>`);
+      thumb.src = `data:image/svg+xml;utf8,${svg}`;
+      banner.classList.remove('hidden');
+      status.textContent = 'Sample Bill Analyzed — select items to add';
+
+      if (kind === 'supermarket') {
+        sub.textContent = 'Supermarket Receipt • 3 items found';
+        openProposal({
+          note: 'Supermarket Bill',
+          amount: 760,
+          category: 'Groceries & Vegetables',
+          date: todayISO(),
+          lineItems: [
+            { name: 'Fresh Vegetables & Fruits', amount: 320, category: 'Groceries & Vegetables', include: true },
+            { name: 'Milk, Curd & Butter', amount: 180, category: 'Milk & Dairy', include: true },
+            { name: 'Dishwash & Floor Cleaner', amount: 260, category: 'Household & Cleaning', include: true }
+          ]
+        });
+      } else {
+        sub.textContent = 'Pharmacy & Home • 2 items found';
+        openProposal({
+          note: 'Medical & Home Bill',
+          amount: 540,
+          category: 'Health & Medical',
+          date: todayISO(),
+          lineItems: [
+            { name: 'Vitamins & First Aid', amount: 390, category: 'Health & Medical', include: true },
+            { name: 'Drinking Water Cans', amount: 150, category: 'Bills & Utilities', include: true }
+          ]
+        });
+      }
+    }
+
+    document.getElementById('scanBillBtn').addEventListener('click', () => document.getElementById('billImageInput').click());
+    document.getElementById('billImageInput').addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (file) analyzeUploadedBillImage(file);
+      e.target.value = '';
+    });
+    document.querySelectorAll('.sample-bill-btn').forEach(btn => {
+      btn.addEventListener('click', () => runSampleBill(btn.dataset.bill));
+    });
+
+    // Mobile Home-Screen Shortcut Setup (iOS + Android)
+    function setupMobileShortcuts() {
+      try {
+        const iconCanvas = document.createElement('canvas');
+        iconCanvas.width = 512;
+        iconCanvas.height = 512;
+        const ctx = iconCanvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#059669';
+          ctx.beginPath();
+          ctx.roundRect(0, 0, 512, 512, 108);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 220px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('₹', 256, 268);
+          const pngUrl = iconCanvas.toDataURL('image/png');
+          const appleIcon = document.getElementById('appleTouchIcon');
+          if (appleIcon) appleIcon.href = pngUrl;
+
+          const manifest = {
+            name: 'Zero Voice Expense Tracker',
+            short_name: 'Zero Tracker',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#f8fafc',
+            theme_color: '#059669',
+            icons: [
+              { src: pngUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+              { src: pngUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+            ]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const manifestEl = document.getElementById('pwaManifest');
+          if (manifestEl) manifestEl.href = URL.createObjectURL(blob);
+        }
+      } catch (e) {}
+
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) {
+        document.getElementById('installAppBtn').classList.add('hidden');
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const nativeBtn = document.getElementById('nativeInstallBtn');
+      if (nativeBtn) nativeBtn.classList.remove('hidden');
+    });
+
+    document.getElementById('installAppBtn').addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          showToast('App shortcut added!');
+          return;
+        }
+      }
+      document.getElementById('installModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('nativeInstallBtn').addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      document.getElementById('installModal').classList.add('hidden');
+    });
+
+    document.getElementById('closeInstallModal').addEventListener('click', () => document.getElementById('installModal').classList.add('hidden'));
+    document.getElementById('doneInstallBtn').addEventListener('click', () => document.getElementById('installModal').classList.add('hidden'));
+
+    window.onload = () => {
+      document.getElementById('reportMonthInput').value = currentMonthISO();
+      setupMobileShortcuts();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
