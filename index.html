@@ -74,6 +74,10 @@
           <option value="ta-IN">தமிழ் (Tamil)</option>
           <option value="hi-IN">हिन्दी (Hindi)</option>
         </select>
+        <button id="scheduleBtn" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 transition cursor-pointer" title="Daily Reminder & Auto-Download">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Schedule</span>
+        </button>
         <button id="installAppBtn" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer" title="Add to Home Screen">
           <i data-lucide="smartphone" class="w-4 h-4"></i>
           <span class="hidden sm:inline">Install</span>
@@ -391,6 +395,66 @@
       <div class="flex items-center justify-end gap-2 pt-2">
         <button id="cancelClearBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-sm font-medium cursor-pointer">Cancel</button>
         <button id="confirmClearBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer">Yes, Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily Reminder & Auto-Download Modal -->
+  <div id="scheduleModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+          <i data-lucide="bell-ring" class="w-5 h-5 text-sky-600"></i>
+          <span>Daily Report &amp; Auto-Download</span>
+        </h3>
+        <button id="closeScheduleModal" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label for="scheduleTimeInput" class="block text-xs font-semibold text-slate-600 uppercase">Daily Download / Reminder Time</label>
+          <input id="scheduleTimeInput" type="time" value="21:00" class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-base sm:text-sm font-semibold text-slate-900 bg-slate-50" />
+        </div>
+
+        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+          <div>
+            <p class="font-semibold text-slate-900 text-sm">End-of-Day Notification</p>
+            <p class="text-xs text-slate-500">Alert me at the set time while app is open</p>
+          </div>
+          <input id="notifyToggle" type="checkbox" class="w-5 h-5 accent-emerald-600 rounded" />
+        </label>
+
+        <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+          <div>
+            <p class="font-semibold text-slate-900 text-sm">Auto-Download CSV at Set Time</p>
+            <p class="text-xs text-slate-500">Automatically save report when time is reached</p>
+          </div>
+          <input id="autoDownloadToggle" type="checkbox" class="w-5 h-5 accent-emerald-600 rounded" />
+        </label>
+
+        <div class="p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="font-semibold text-slate-900 text-sm">Default Save Folder</p>
+              <p id="folderStatusLabel" class="text-xs text-slate-500">Browser Downloads folder (default)</p>
+            </div>
+            <button type="button" id="chooseFolderBtn" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 cursor-pointer">Choose Folder</button>
+          </div>
+          <p class="text-[11px] text-slate-500">On desktop/supported Chrome, pick any folder. On iOS Safari &amp; Android Chrome, files save to your device's <strong>Downloads / Files</strong> folder (or use Share to Files).</p>
+        </div>
+
+        <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-2">
+          <p class="font-semibold text-sky-950 text-xs">Never miss a day (even when phone screen is off)</p>
+          <p class="text-xs text-sky-800">Mobile browsers pause websites when closed. Add a recurring daily reminder to your iPhone or Android Calendar:</p>
+          <button type="button" id="downloadIcsBtn" class="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer">
+            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+            <span>Add Daily Phone Calendar Reminder (.ics)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="saveScheduleBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer">Save Schedule</button>
       </div>
     </div>
   </div>
@@ -1227,9 +1291,146 @@
     document.getElementById('closeInstallModal').addEventListener('click', () => document.getElementById('installModal').classList.add('hidden'));
     document.getElementById('doneInstallBtn').addEventListener('click', () => document.getElementById('installModal').classList.add('hidden'));
 
+    // Daily Notification, Auto-Download & Folder Selection
+    let scheduleConfig = { time: '21:00', notify: false, autoDownload: false, lastTriggeredDate: '' };
+    let selectedDirHandle = null;
+    let schedulerInterval = null;
+
+    function buildMonthlyCsvData(month) {
+      const monthItems = expenses.filter(e => e.date.startsWith(month));
+      const headers = ['Date', 'Item', 'Category', 'Amount (INR)'];
+      const rows = monthItems.map(e => [e.date, `"${e.note.replace(/"/g, '""')}"`, `"${e.category}"`, e.amount].join(','));
+      return { count: monthItems.length, csv: [headers.join(','), ...rows].join('\n'), filename: `home_expenses_${month}.csv` };
+    }
+
+    async function saveCsvToTarget(csv, filename) {
+      if (selectedDirHandle) {
+        try {
+          const fileHandle = await selectedDirHandle.getFileHandle(filename, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(csv);
+          await writable.close();
+          showToast(`Saved ${filename} to ${selectedDirHandle.name}`);
+          return;
+        } catch (e) {}
+      }
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${filename}`);
+    }
+
+    function startSchedulerLoop() {
+      if (schedulerInterval) clearInterval(schedulerInterval);
+      schedulerInterval = setInterval(() => {
+        if (!scheduleConfig.notify && !scheduleConfig.autoDownload) return;
+        const now = new Date();
+        const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        const today = todayISO();
+        if (hhmm >= scheduleConfig.time && scheduleConfig.lastTriggeredDate !== today) {
+          scheduleConfig.lastTriggeredDate = today;
+          const { count, csv, filename } = buildMonthlyCsvData(currentMonthISO());
+          if (scheduleConfig.notify) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+              try {
+                new Notification('Zero Voice Expense Tracker', {
+                  body: count > 0 ? `End-of-day check: ${count} expenses ready to download.` : 'End-of-day check: add today\'s expenses and download your report.'
+                });
+              } catch (e) {}
+            } else {
+              showToast('End-of-day reminder: download your report!');
+            }
+          }
+          if (scheduleConfig.autoDownload && count > 0) {
+            saveCsvToTarget(csv, filename);
+          }
+        }
+      }, 15000);
+    }
+
+    document.getElementById('scheduleBtn').addEventListener('click', () => {
+      document.getElementById('scheduleTimeInput').value = scheduleConfig.time;
+      document.getElementById('notifyToggle').checked = scheduleConfig.notify;
+      document.getElementById('autoDownloadToggle').checked = scheduleConfig.autoDownload;
+      document.getElementById('scheduleModal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    });
+
+    document.getElementById('closeScheduleModal').addEventListener('click', () => {
+      document.getElementById('scheduleModal').classList.add('hidden');
+    });
+
+    document.getElementById('chooseFolderBtn').addEventListener('click', async () => {
+      if (window.showDirectoryPicker) {
+        try {
+          selectedDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          document.getElementById('folderStatusLabel').textContent = `Selected: ${selectedDirHandle.name}`;
+          showToast(`Folder set to "${selectedDirHandle.name}"`);
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return;
+        }
+      }
+      document.getElementById('folderStatusLabel').textContent = 'Default Downloads / Files folder (mobile browser standard)';
+      showToast('This mobile browser saves to your default Downloads / Files folder');
+    });
+
+    document.getElementById('downloadIcsBtn').addEventListener('click', () => {
+      const timeVal = document.getElementById('scheduleTimeInput').value || '21:00';
+      const [hh, mm] = timeVal.split(':');
+      const d = todayISO().replace(/-/g, '');
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Zero Voice Expense Tracker//EN',
+        'BEGIN:VEVENT',
+        `UID:zero-tracker-${Date.now()}@local`,
+        `DTSTAMP:${d}T${hh}${mm}00`,
+        `DTSTART:${d}T${hh}${mm}00`,
+        'RRULE:FREQ=DAILY',
+        'SUMMARY:Download Daily Home Expense Report',
+        'DESCRIPTION:Open Zero Voice Expense Tracker to review your end-of-day total and download your report.',
+        'BEGIN:VALARM',
+        'TRIGGER:-PT0M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:Daily Expense Report Reminder',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'daily_expense_reminder.ics';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Calendar reminder downloaded — tap to add to iOS/Android Calendar');
+    });
+
+    document.getElementById('saveScheduleBtn').addEventListener('click', async () => {
+      scheduleConfig.time = document.getElementById('scheduleTimeInput').value || '21:00';
+      scheduleConfig.notify = document.getElementById('notifyToggle').checked;
+      scheduleConfig.autoDownload = document.getElementById('autoDownloadToggle').checked;
+      scheduleConfig.lastTriggeredDate = '';
+
+      if (scheduleConfig.notify && 'Notification' in window && Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch (e) {}
+      }
+
+      document.getElementById('scheduleModal').classList.add('hidden');
+      startSchedulerLoop();
+      showToast(`Daily schedule set for ${scheduleConfig.time}`);
+    });
+
     window.onload = () => {
       document.getElementById('reportMonthInput').value = currentMonthISO();
       setupMobileShortcuts();
+      startSchedulerLoop();
       renderAll();
     };
   </script>
