@@ -527,27 +527,42 @@
       document.body.removeChild(ta);
     }
 
+    function normalizeIndicNumerals(str) {
+      let out = str
+        .replace(/[\u0966-\u096F]/g, ch => String(ch.charCodeAt(0) - 0x0966))
+        .replace(/[\u0BE6-\u0BEF]/g, ch => String(ch.charCodeAt(0) - 0x0BE6));
+      out = out.replace(/([0-9])\u0BF1/g, (_, d) => String(parseInt(d, 10) * 100));
+      out = out.replace(/\u0BF1/g, '100');
+      out = out.replace(/([0-9])\u0BF2/g, (_, d) => String(parseInt(d, 10) * 1000));
+      return out;
+    }
+
     function detectHomeCategory(text) {
       const lower = text.toLowerCase();
-      if (/milk|curd|paneer|butter|dairy|பால்|தயிர்|दूध|दही/i.test(lower)) return 'Milk & Dairy';
-      if (/vegetable|fruit|tomato|onion|rice|dal|grocery|groceries|oil|sugar|atta|kirana|supermarket|காய்கறி|அரிசி|மளிகை|சர்க்கரை|सब्जी|राशन/i.test(lower)) return 'Groceries & Vegetables';
-      if (/eb|electricity|power|gas|cylinder|water|wifi|internet|recharge|rent|bill|மின்சார|கட்டணம்|வாடகை|கேஸ்|बिजली|गैस/i.test(lower)) return 'Bills & Utilities';
-      if (/soap|detergent|clean|broom|vessel|household|kitchen|சோப்பு|வீட்டு/i.test(lower)) return 'Household & Cleaning';
-      if (/school|fee|book|pen|uniform|kids|tuition|பள்ளி|புத்தகம்/i.test(lower)) return 'Kids & School';
-      if (/medicine|doctor|tablet|medical|pharmacy|hospital|மருந்து|மருத்துவமனை|दवा/i.test(lower)) return 'Health & Medical';
-      if (/auto|bus|cab|petrol|travel|metro|ஆட்டோ|பஸ்|பெட்ரோல்/i.test(lower)) return 'Travel & Auto';
+      if (/milk|curd|paneer|butter|dairy|பால்|தயிர்|நெய்|दूध|दही|पनीर|मक्खन/i.test(lower)) return 'Milk & Dairy';
+      if (/vegetable|fruit|tomato|onion|rice|dal|grocery|groceries|oil|sugar|atta|kirana|supermarket|காய்கறி|அரிசி|மளிகை|சர்க்கரை|எண்ணெய்|பழம்|सब्जी|सब्ज़ी|राशन|फल|चावल|दाल|आटा|तेल|चीनी/i.test(lower)) return 'Groceries & Vegetables';
+      if (/auto|bus|cab|petrol|travel|metro|ஆட்டோ|பஸ்|பெட்ரோல்|பயணம்|ऑटो|बस|कैब|पेट्रोल|मेट्रो/i.test(lower)) return 'Travel & Auto';
+      if (/eb|electricity|power|gas|cylinder|water|wifi|internet|recharge|rent|bill|மின்சார|கட்டணம்|வாடகை|கேஸ்|தண்ணீர்|बिजली|गैस|सिलेंडर|किराया|बिल|पानी|रिचार्ज/i.test(lower)) return 'Bills & Utilities';
+      if (/soap|detergent|clean|broom|vessel|household|kitchen|சோப்பு|வீட்டு|துடைப்பம்|साबुन|सफाई|बर्तन|घर/i.test(lower)) return 'Household & Cleaning';
+      if (/school|fee|book|pen|uniform|kids|tuition|பள்ளி|புத்தகம்|கட்டணம்|स्कूल|फीस|किताब|बच्चों/i.test(lower)) return 'Kids & School';
+      if (/medicine|doctor|tablet|medical|pharmacy|hospital|மருந்து|மருத்துவமனை|டாக்டர்|दवा|दवाई|डॉक्टर|अस्पताल/i.test(lower)) return 'Health & Medical';
       return 'Other';
     }
 
     function parseVoiceExpense(text) {
-      const clean = text.trim();
+      const clean = normalizeIndicNumerals(text.trim());
       const allNums = [...clean.matchAll(/(?:₹|rs\.?\s*)?(\d[\d,]*)/gi)].map(m => ({
         val: parseInt(m[1].replace(/,/g, ''), 10),
         hasCurrency: /₹|rs/i.test(m[0])
       }));
       const currencyNum = allNums.find(n => n.hasCurrency && n.val > 0);
       const amount = currencyNum ? currencyNum.val : (allNums.length > 0 ? Math.max(...allNums.map(n => n.val)) : 100);
-      const note = clean.replace(/(?:₹|rs\.?\s*)?\d[\d,]*/gi, '').replace(/\b(bought|paid|spent|for|rupees|waanginen|seluthinen|வாங்கினேன்|செலுத்தினேன்)\b/gi, '').replace(/\s+/g, ' ').trim() || clean;
+      const note = clean
+        .replace(/(?:₹|rs\.?\s*)?\d[\d,]*/gi, '')
+        .replace(/\b(bought|paid|spent|for|rupees|waanginen|seluthinen)\b/gi, '')
+        .replace(/(?:ரூபாய்|வாங்கினேன்|செலுத்தினேன்|கொடுத்தேன்|रुपये|रुपए|खरीदा|दिया|लिये)/g, '')
+        .replace(/\s+/g, ' ')
+        .trim() || clean;
       return {
         note: note.charAt(0).toUpperCase() + note.slice(1),
         amount: amount || 100,
@@ -1005,14 +1020,39 @@
       document.getElementById('micBtnLabel').textContent = 'Tap to Speak';
     }
 
-    function startVoiceCapture() {
+    function getLangFallbackChain(lang) {
+      if (lang === 'ta-IN') return ['ta-IN', 'ta', 'en-IN'];
+      if (lang === 'hi-IN') return ['hi-IN', 'hi', 'en-IN'];
+      return ['en-IN', 'en-US'];
+    }
+
+    function updateVoicePlaceholder(lang) {
+      const input = document.getElementById('voiceInput');
+      if (lang === 'ta-IN') {
+        input.placeholder = 'தமிழில் பேசவும் அல்லது தட்டச்சு செய்யவும்: எ.கா. காய்கறி ₹200...';
+      } else if (lang === 'hi-IN') {
+        input.placeholder = 'हिन्दी में बोलें या लिखें: जैसे सब्जी और दूध ₹350...';
+      } else {
+        input.placeholder = 'Type or speak: e.g. Vegetables and milk ₹350, or காய்கறி ₹200...';
+      }
+    }
+
+    document.getElementById('voiceLangSelect').addEventListener('change', e => {
+      updateVoicePlaceholder(e.target.value);
+      if (isListening && recognition) {
+        try { recognition.abort(); } catch (err) {}
+        resetVoiceUI();
+      }
+    });
+
+    function startVoiceCapture(fallbackIdx = 0) {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
         focusKeyboardDictation('Use your phone keyboard mic (🎤) in the box below');
         return;
       }
 
-      if (isListening && recognition) {
+      if (fallbackIdx === 0 && isListening && recognition) {
         try { recognition.stop(); } catch (e) {}
         return;
       }
@@ -1022,23 +1062,36 @@
         recognition = null;
       }
 
+      const selectedLang = document.getElementById('voiceLangSelect').value;
+      const chain = getLangFallbackChain(selectedLang);
+      const activeLang = chain[fallbackIdx] || selectedLang;
+
       lastSpeechTranscript = '';
       proposalOpenedForSpeech = false;
 
       recognition = new SpeechRec();
-      recognition.lang = document.getElementById('voiceLangSelect').value;
+      recognition.lang = activeLang;
       recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
         isListening = true;
-        const lang = document.getElementById('voiceLangSelect').value;
         document.getElementById('listeningBanner').classList.remove('hidden');
         document.getElementById('micBtn').classList.add('pulse-ring');
-        document.getElementById('micBtnLabel').textContent = lang === 'ta-IN' ? 'கேட்கிறது...' : 'Listening...';
-        document.getElementById('listeningStatus').textContent = lang === 'ta-IN' ? 'தமிழில் பேசுங்கள் (Listening in Tamil)...' : 'Listening... Speak clearly';
-        document.getElementById('interimTranscript').textContent = lang === 'ta-IN' ? 'செலவை சொல்லுங்கள்...' : 'Say your expense...';
+        if (selectedLang === 'ta-IN') {
+          document.getElementById('micBtnLabel').textContent = 'கேட்கிறது...';
+          document.getElementById('listeningStatus').textContent = 'தமிழில் பேசுங்கள் (Listening in Tamil)...';
+          document.getElementById('interimTranscript').textContent = 'செலவை சொல்லுங்கள்...';
+        } else if (selectedLang === 'hi-IN') {
+          document.getElementById('micBtnLabel').textContent = 'सुन रहा हूँ...';
+          document.getElementById('listeningStatus').textContent = 'हिन्दी में बोलें (Listening in Hindi)...';
+          document.getElementById('interimTranscript').textContent = 'अपना खर्च बोलें...';
+        } else {
+          document.getElementById('micBtnLabel').textContent = 'Listening...';
+          document.getElementById('listeningStatus').textContent = 'Listening... Speak clearly';
+          document.getElementById('interimTranscript').textContent = 'Say your expense...';
+        }
       };
 
       recognition.onresult = event => {
@@ -1065,6 +1118,10 @@
       recognition.onerror = event => {
         const err = event && event.error ? event.error : 'unknown';
         resetVoiceUI();
+        if ((err === 'language-not-supported' || err === 'bad-grammar') && fallbackIdx + 1 < chain.length) {
+          startVoiceCapture(fallbackIdx + 1);
+          return;
+        }
         if (err === 'not-allowed' || err === 'service-not-allowed') {
           focusKeyboardDictation('Mic blocked — tap keyboard mic (🎤) below or allow mic in browser settings');
         } else if (err === 'no-speech') {
@@ -1072,7 +1129,7 @@
         } else if (err === 'network') {
           focusKeyboardDictation('Voice needs internet — use keyboard mic (🎤) or type below');
         } else {
-          focusKeyboardDictation('Tap keyboard mic (🎤) below to dictate');
+          focusKeyboardDictation('Tap keyboard mic (🎤) below to dictate in Tamil/Hindi');
         }
       };
 
@@ -1100,7 +1157,7 @@
       }
     }
 
-    document.getElementById('micBtn').addEventListener('click', startVoiceCapture);
+    document.getElementById('micBtn').addEventListener('click', () => startVoiceCapture(0));
     document.getElementById('stopMicBtn').addEventListener('click', stopVoiceCapture);
 
     // Bill Image Scanner
